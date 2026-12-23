@@ -63,8 +63,8 @@ func Test_addYearToDate(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name:    "case 1: same year",
-			args:    args{
+			name: "case 1: same year",
+			args: args{
 				dateStr:     "09/20",
 				startPeriod: time.Date(2024, 9, 12, 0, 0, 0, 0, time.UTC),
 				endPeriod:   time.Date(2024, 10, 11, 0, 0, 0, 0, time.UTC),
@@ -73,8 +73,8 @@ func Test_addYearToDate(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name:    "case 2: different year, 2 month range",
-			args:    args{
+			name: "case 2: different year, 2 month range",
+			args: args{
 				dateStr:     "12/20",
 				startPeriod: time.Date(2023, 12, 12, 0, 0, 0, 0, time.UTC),
 				endPeriod:   time.Date(2024, 1, 11, 0, 0, 0, 0, time.UTC),
@@ -83,8 +83,8 @@ func Test_addYearToDate(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name:    "case 3: different year, 2 month range",
-			args:    args{
+			name: "case 3: different year, 2 month range",
+			args: args{
 				dateStr:     "01/10",
 				startPeriod: time.Date(2023, 12, 12, 0, 0, 0, 0, time.UTC),
 				endPeriod:   time.Date(2024, 1, 11, 0, 0, 0, 0, time.UTC),
@@ -93,8 +93,8 @@ func Test_addYearToDate(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name:    "case 4: different year, 3 month range",
-			args:    args{
+			name: "case 4: different year, 3 month range",
+			args: args{
 				dateStr:     "12/10",
 				startPeriod: time.Date(2023, 11, 12, 0, 0, 0, 0, time.UTC),
 				endPeriod:   time.Date(2024, 1, 11, 0, 0, 0, 0, time.UTC),
