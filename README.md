@@ -166,6 +166,18 @@ docker run --rm -p 8080:8080 bank-tx-api
 gcloud run deploy bank-tx-api --source . --region <region>
 ```
 
+### App Engine Standard
+
+`app.yaml` deploys the same `cmd/bank-tx-api` server as the App Engine
+service `bank-tx` (runtime `go125`), with `STORE=firestore`:
+
+```
+gcloud app deploy app.yaml
+```
+
+On App Engine the Firestore project is auto-detected from
+`GOOGLE_CLOUD_PROJECT`, so `FIRESTORE_PROJECT_ID` does not need to be set.
+
 ### Environment variables
 
 | Variable | Default | Meaning |
