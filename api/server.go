@@ -1,43 +1,40 @@
-// Package web serves bank-tx over HTTP: muly/api (github.com/muly/api v0.2.4)
-// generic CRUD and UI handlers for stored transactions, plus statement
-// upload endpoints that parse with the banktx library.
+// Package api serves bank-tx as a pure JSON HTTP API on top of
+// github.com/muly/api v0.2.4: muly/api's generic CRUD handlers for stored
+// transactions, plus a statement upload endpoint that parses with the
+// banktx library.
 //
-// The root banktx package and the cmd/bank-tx CLI do not depend on this
-// package, so importing github.com/muly/bank-tx as a library stays free of
-// the muly/api dependency graph at the package level.
+// It contains no HTML templates and registers no UI routes; the browser UI
+// lives in github.com/muly/bank-tx/ui, which imports this package for the
+// Record model and import logic. The root banktx package and the
+// cmd/bank-tx CLI depend on neither, so importing github.com/muly/bank-tx
+// as a library stays free of the muly/api dependency graph.
 //
 // Persistence goes through muly/api's db.Store interface. A nil store uses
 // db.NewMemoryStore(); cmd/bank-tx-api can use muly/api's Firestore store.
-package web
+package api
 
 import (
 	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
-	"text/template"
 
-	"github.com/muly/api/api"
-	"github.com/muly/api/common"
+	mulyapi "github.com/muly/api/api"
 	"github.com/muly/api/db"
 )
 
-// Version is reported by the health endpoint.
-const Version = "0.2.0-dev"
+// Version is reported by health endpoints.
+const Version = "0.3.0-dev"
 
 // maxBodyBytes limits how much of a POST /api/tx body is buffered to compute
 // a deterministic ID (the generic handler then reads the same body).
 const maxBodyBytes = 1 << 20
 
-// Server holds the handlers for the bank-tx API and UI.
+// Server holds the JSON API handlers for bank-tx.
 type Server struct {
 	store     db.Store
-	env       api.HandlerEnv
+	env       mulyapi.HandlerEnv
 	maxUpload int64
-
-	listTmpl   *template.Template
-	detailTmpl *template.Template
-	uploadTmpl *template.Template
 }
 
 // Option customizes a Server.
@@ -60,24 +57,20 @@ func NewServer(store db.Store, opts ...Option) *Server {
 	}
 	s := &Server{
 		store:     store,
-		env:       api.HandlerEnv{Store: store},
+		env:       mulyapi.HandlerEnv{Store: store},
 		maxUpload: 32 << 20,
 	}
 	for _, o := range opts {
 		o(s)
 	}
-	s.listTmpl = template.Must(template.New("list.html").Funcs(api.TemplateFuncs).ParseFS(templateFS, "templates/layout.html", "templates/list.html"))
-	s.detailTmpl = template.Must(template.New("detail.html").Funcs(api.TemplateFuncs).ParseFS(templateFS, "templates/layout.html", "templates/detail.html"))
-	s.uploadTmpl = template.Must(template.New("upload.html").Funcs(api.TemplateFuncs).ParseFS(templateFS, "templates/layout.html", "templates/upload.html"))
 	return s
 }
 
 // Store returns the store backing the server.
 func (s *Server) Store() db.Store { return s.store }
 
-// Handler returns an http.Handler serving the routes registered by
-// AddHandlers. It does not serve "/" or "/health"; the standalone
-// cmd/bank-tx-api adds those itself.
+// Handler returns an http.Handler serving only the JSON routes registered
+// by AddHandlers.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	s.AddHandlers(mux)
@@ -97,9 +90,9 @@ func HealthHandler() http.HandlerFunc {
 	}
 }
 
-// AddHandlers registers the bank-tx routes on mux, so another application
-// can mount them. It registers only paths under /api/tx, /api/sources and
-// /tx, and never "/" or "/health", so the host application can own those:
+// AddHandlers registers the bank-tx JSON API routes on mux, so another
+// application can mount them. It registers only paths under /api/tx and
+// /api/sources, and never "/", "/health" or any "/tx..." UI route:
 //
 //	GET  /api/sources           supported upload sources
 //	GET  /api/tx                list (muly/api generic; ?field=value filters, ?page_size= pagination)
@@ -108,17 +101,13 @@ func HealthHandler() http.HandlerFunc {
 //	PATCH /api/tx/{id}          partial update (muly/api generic)
 //	DELETE /api/tx/{id}         delete (muly/api generic)
 //	POST /api/tx/upload         upload and parse a statement (?source=..., ?dry_run=true)
-//	GET  /tx                    list page (muly/api generic UI)
-//	GET  /tx/upload             upload form
-//	GET  /tx/{id}               detail page (muly/api generic UI)
-//	GET  /api/tx/, /tx/         redirect to /api/tx, /tx
+//	GET  /api/tx/               redirect to /api/tx
 //
-// Every pattern carries an explicit method (except the by-ID routes, which
-// dispatch GET/PATCH/DELETE internally and answer 405 otherwise), so a host
-// mux can register other methods on the same paths without a conflict.
+// Every pattern carries an explicit method, so a host mux can register other
+// methods on the same paths without a conflict.
 func (s *Server) AddHandlers(mux *http.ServeMux) {
-	list := api.GenericAPIHandlerWithEnv[*TxRecord](s.env, http.MethodGet, http.MethodPost)
-	byID := api.GenericAPIByIDHandlerWithEnv[*TxRecord](s.env, http.MethodGet, http.MethodPatch, http.MethodDelete)
+	list := mulyapi.GenericAPIHandlerWithEnv[*TxRecord](s.env, http.MethodGet, http.MethodPost)
+	byID := mulyapi.GenericAPIByIDHandlerWithEnv[*TxRecord](s.env, http.MethodGet, http.MethodPatch, http.MethodDelete)
 
 	mux.HandleFunc("GET /api/tx", list)
 	mux.HandleFunc("POST /api/tx", s.createWithDedupeID(list))
@@ -130,19 +119,6 @@ func (s *Server) AddHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/tx/{$}", redirect("/api/tx"))
 
 	mux.HandleFunc("GET /api/sources", s.handleSources)
-
-	header := common.Header{
-		Title: common.Nav{Text: "bank-tx", Hyperlink: "/tx"},
-		NavList: []common.Nav{
-			{Text: "Transactions", Hyperlink: "/tx"},
-			{Text: "Upload statement", Hyperlink: "/tx/upload"},
-			{Text: "API (JSON)", Hyperlink: "/api/tx"},
-		},
-	}
-	mux.HandleFunc("GET /tx", api.GenericUIListHandlerWithEnv[*TxRecord](s.env, s.listTmpl, header, true))
-	mux.HandleFunc("GET /tx/upload", api.GenericNoDataTemplateUIHandlerWithEnv[*TxRecord](s.env, s.uploadTmpl, header))
-	mux.HandleFunc("GET /tx/{id}", api.GenericUIByIDHandlerWithEnv[*TxRecord](s.env, s.detailTmpl, header, ""))
-	mux.HandleFunc("GET /tx/{$}", redirect("/tx"))
 }
 
 func redirect(to string) http.HandlerFunc {
@@ -181,7 +157,7 @@ func (s *Server) createWithDedupeID(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) handleSources(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, sourceInfos())
+	writeJSON(w, http.StatusOK, Sources())
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

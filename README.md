@@ -142,15 +142,37 @@ go test ./... -v
 
 ## Standalone API server and web UI
 
+```
+bank-tx/
+  banktx.go, bofa_cc/, bofa_chk/, td/   parser library (standard library only)
+  cmd/bank-tx/                         command-line tool
+  api/                                 pure JSON HTTP API  (package api, github.com/muly/bank-tx/api)
+  ui/                                  HTML UI: Go templates + HTMX (package ui, github.com/muly/bank-tx/ui)
+    templates/                         layout, list, table (partial), detail, upload, upload_result (partial)
+  cmd/bank-tx-api/                     standalone server mounting api + ui
+  app.yaml, Dockerfile                 App Engine Standard / Cloud Run deployment
+```
+
 `cmd/bank-tx-api` runs bank-tx as its own HTTP API and web UI, built on
-[`github.com/muly/api` v0.2.4](https://github.com/muly/api). The HTTP layer lives in the
-`web` package. The root `banktx` package, the format packages and `cmd/bank-tx` do not
-import `web` or `github.com/muly/api`, so importing the library stays dependency-free.
+[`github.com/muly/api` v0.2.4](https://github.com/muly/api). The HTTP layer is split into two
+packages with a strict separation:
+
+| Package | Import path | Serves | Routes registered by `AddHandlers` |
+| --- | --- | --- | --- |
+| `api` | `github.com/muly/bank-tx/api` | pure JSON only; no templates, no UI routes | `/api/tx`, `/api/tx/`, `/api/tx/{id}`, `/api/tx/upload`, `/api/sources` |
+| `ui` | `github.com/muly/bank-tx/ui` | HTML only: Go `html/template` pages + HTMX | `/tx`, `/tx/`, `/tx/{id}`, `/tx/{id}/delete`, `/tx/upload` |
+
+`ui` imports `api` for the stored-record model (`api.TxRecord`) and the statement
+import logic (`api.Server.Import`); `api` never imports `ui`. Neither package
+registers `/` or `/health`, so a host such as `exp-api` can own them. The root
+`banktx` package, the format packages and `cmd/bank-tx` import neither `api` nor
+`ui` nor `github.com/muly/api`, so importing the library stays dependency-free.
 
 ### Run locally
 
 ```
-go run ./cmd/bank-tx-api          # http://localhost:8080
+go run ./cmd/bank-tx-api              # http://localhost:8080 (JSON API + UI)
+API_ONLY=true go run ./cmd/bank-tx-api # JSON API only, no UI
 PORT=9090 go run ./cmd/bank-tx-api
 ```
 
@@ -186,13 +208,12 @@ On App Engine the Firestore project is auto-detected from
 | `STORE` | `memory` | `memory` (no credentials needed; data is lost on restart) or `firestore` (muly/api's Firestore store) |
 | `FIRESTORE_PROJECT_ID` | | GCP project for `STORE=firestore`; falls back to `GOOGLE_CLOUD_PROJECT`, then `GCP_PROJECT`, then application default credentials |
 | `FIRESTORE_DATABASE_ID` | `(default)` | optional named Firestore database |
+| `API_ONLY` | `false` | `true` serves only the JSON API (no `/tx` UI); `/` then redirects to `/api/tx` |
 
-### Endpoints
+### JSON API endpoints (`api` package)
 
 | Method & path | Description |
 | --- | --- |
-| `GET /` | redirect to `/tx` (standalone only) |
-| `GET /health` | `{"status":"ok"}` for Cloud Run / readiness checks (standalone only) |
 | `GET /api/sources` | supported upload sources |
 | `POST /api/tx/upload?source=<source>[&dry_run=true]` | parse a statement and store its transactions. Body is `multipart/form-data` with a `file` field (optional `source` and `dry_run` fields) or the raw file. `source` is one of `bofa_cc`, `td`, `bofa_chk_csv`, `bofa_cc_csv`. `dry_run=true` parses without saving. Re-uploading the same statement reports the transactions as duplicates and does not store them twice. |
 | `GET /api/tx` | list stored transactions (muly/api generic list; `?<field>=<value>` equality filters such as `?source=td`, optional `?page_size=` pagination). Returns `[{"metadata":{"id":...},"data":{...}}]`. |
@@ -200,13 +221,11 @@ On App Engine the Firestore project is auto-detected from
 | `GET /api/tx/{id}` | get one transaction |
 | `PATCH /api/tx/{id}` | partial update |
 | `DELETE /api/tx/{id}` | delete |
-| `GET /tx` | transactions list page (muly/api generic UI) |
-| `GET /tx/upload` | upload form |
-| `GET /tx/{id}` | transaction detail page (muly/api generic UI) |
+| `GET /api/tx/` | redirect to `/api/tx` |
 
 ```
-curl -F file=`stmt.csv "http://localhost:8080/api/tx/upload?source=bofa_chk_csv"
-curl --data-binary `statement.txt "http://localhost:8080/api/tx/upload?source=td&dry_run=true"
+curl -F file=@stmt.csv "http://localhost:8080/api/tx/upload?source=bofa_chk_csv"
+curl --data-binary @statement.txt "http://localhost:8080/api/tx/upload?source=td&dry_run=true"
 curl "http://localhost:8080/api/tx?source=td"
 ```
 
@@ -215,18 +234,45 @@ dates, description, reference number, amount and an occurrence index for
 identical repeats), which is what makes re-uploads idempotent. Dates are stored
 as `YYYY-MM-DD` strings.
 
+### UI endpoints (`ui` package)
+
+| Method & path | Description |
+| --- | --- |
+| `GET /tx` | transaction list page. `?source=` filters by source and `?q=` searches description, reference, address, account, section and ID. With `HX-Request: true` only the table partial is returned (live filtering). |
+| `GET /tx/upload` | upload form |
+| `POST /tx/upload` | upload a statement from the form (multipart `file`, `source`, `dry_run`). With `HX-Request: true` only the result partial is returned; otherwise a full result page. |
+| `GET /tx/{id}` | transaction detail page |
+| `DELETE /tx/{id}` | delete (HTMX `hx-delete` inline delete); `200` with an empty body so the row is swapped out |
+| `POST /tx/{id}/delete` | delete from a plain HTML form (no-JavaScript fallback); redirects back to the list |
+| `GET /tx/` | redirect to `/tx` |
+
+HTMX is loaded once in `ui/templates/layout.html` from
+`https://unpkg.com/htmx.org`2.0.4`. Every HTMX action has a plain link or form
+fallback, so the UI still works with JavaScript disabled.
+
+### Standalone-only endpoints (`cmd/bank-tx-api`)
+
+| Method & path | Description |
+| --- | --- |
+| `GET /` | redirect to `/tx` (or `/api/tx` with `API_ONLY=true`) |
+| `GET /health` | `{"status":"ok"}` for Cloud Run / App Engine readiness checks |
+
 ### Mounting in another application
 
 ```go
+import (
+    banktxapi "github.com/muly/bank-tx/api"
+    banktxui "github.com/muly/bank-tx/ui"
+)
+
 store := ... // any github.com/muly/api/db.Store (memory, Firestore, or your own, e.g. SQLite)
-srv := web.NewServer(store) // nil store -> db.NewMemoryStore()
 
 mux := http.NewServeMux()
-srv.AddHandlers(mux) // registers only /api/tx..., /api/sources and /tx...
-mux.HandleFunc("GET /{$}", ...)             // the host owns "/"
-mux.Handle("GET /health", web.HealthHandler()) // and "/health"
+banktxapi.NewServer(store).AddHandlers(mux)                  // JSON: /api/tx..., /api/sources
+banktxui.NewServer(store, banktxui.WithHeader(...)).AddHandlers(mux) // HTML: /tx... (optional)
+mux.HandleFunc("GET /{$}", ...)                              // the host owns "/"
+mux.Handle("GET /health", banktxapi.HealthHandler())         // and "/health"
 ```
 
-`AddHandlers` never registers `/` or `/health`, so a host such as `exp-api` can own
-them. Stored transactions live in the muly/api table (Firestore collection)
-`tx`.
+A nil store makes `NewServer` use `db.NewMemoryStore()`. Stored transactions
+live in the muly/api table (Firestore collection) `tx`.

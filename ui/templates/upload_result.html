@@ -1,0 +1,28 @@
+{{define "upload_result.html"}}
+{{if .Error}}
+<div class="card error"><strong>Error{{if .Status}} {{.Status}}{{end}}:</strong> {{.Error}}</div>
+{{else}}{{with .Result}}
+<div class="card"><strong>{{if .DryRun}}Dry run: {{end}}parsed {{.Parsed}}</strong>{{if .Filename}} from {{.Filename}}{{end}}, created {{.Created}}, duplicates skipped {{.Duplicates}}{{if not .DryRun}} &middot; <a href="/tx">view all transactions</a>{{end}}</div>
+{{if .Transactions}}
+<table>
+<thead><tr><th>Posting date</th><th>Source</th><th>Description</th><th>Amount</th></tr></thead>
+<tbody>
+{{range .Transactions}}
+<tr>
+<td>{{.PostingDate}}</td>
+<td>{{.Source}}</td>
+<td>{{if $.Result.DryRun}}{{.Description}}{{else}}<a href="/tx/{{.ID}}">{{.Description}}</a>{{end}}</td>
+<td class="num {{if neg .Amount}}neg{{else}}pos{{end}}">{{amount .Amount}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+{{end}}{{end}}
+{{end}}
+{{define "upload_result_page"}}{{template "head" .}}
+<h1>Upload result</h1>
+<p><a href="/tx/upload">&larr; Upload another statement</a></p>
+{{template "upload_result.html" .}}
+{{template "foot" .}}
+{{end}}

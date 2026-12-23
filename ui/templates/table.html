@@ -1,0 +1,32 @@
+{{define "table.html"}}<div id="tx-table">
+<p class="muted">{{len .Rows}} transaction{{if ne (len .Rows) 1}}s{{end}}{{if .Filtered}} matching ({{.Total}} stored){{end}}</p>
+{{if not .Rows}}
+<div class="card">{{if .Filtered}}No transactions match these filters. <a href="/tx">Clear filters</a>{{else}}No transactions stored yet. <a href="/tx/upload">Upload a statement</a> to get started.{{end}}</div>
+{{else}}
+<table>
+<thead><tr><th>Posting date</th><th>Txn date</th><th>Source</th><th>Account</th><th>Description</th><th>Section</th><th>Amount</th><th></th></tr></thead>
+<tbody>
+{{range .Rows}}
+<tr id="tx-row-{{.ID}}">
+<td>{{.PostingDate}}</td>
+<td>{{.TransactionDate}}</td>
+<td>{{.Source}}</td>
+<td>{{.Account}}</td>
+<td><a href="/tx/{{.ID}}">{{.Description}}</a></td>
+<td>{{.Section}}</td>
+<td class="num {{if neg .Amount}}neg{{else}}pos{{end}}">{{amount .Amount}}</td>
+<td>
+<form class="inline" method="post" action="/tx/{{.ID}}/delete" onsubmit="return confirm('Delete this transaction?')">
+<input type="hidden" name="back" value="{{listURL $.Source $.Query}}">
+<button type="submit" class="link"
+        hx-delete="/tx/{{.ID}}" hx-target="#tx-row-{{.ID}}" hx-swap="outerHTML swap:150ms"
+        hx-confirm="Delete this transaction?">Delete</button>
+</form>
+</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+</div>
+{{end}}

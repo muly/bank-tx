@@ -1,0 +1,19 @@
+{{template "head" .}}
+<h1>Upload a statement</h1>
+<div class="card">
+<form id="uploadForm" method="post" action="/tx/upload" enctype="multipart/form-data"
+      hx-post="/tx/upload" hx-target="#upload-result" hx-swap="innerHTML" hx-encoding="multipart/form-data"
+      hx-indicator="#upload-status">
+<label for="source">Source</label>
+<select id="source" name="source" required>
+{{range .Sources}}<option value="{{.Source}}">{{.Source}} - {{.Description}}</option>{{end}}
+</select>
+<label for="file">Statement file</label>
+<input type="file" id="file" name="file" required>
+<label><input type="checkbox" id="dry_run" name="dry_run" value="true"> Dry run (parse only, do not save)</label>
+<p><button type="submit">Upload</button> <span id="upload-status" class="muted indicator">Uploading...</span></p>
+</form>
+<p class="muted">The JSON equivalent is <code>POST /api/tx/upload?source=...&amp;dry_run=true</code> with multipart field <code>file</code> or a raw body.</p>
+</div>
+<div id="upload-result"></div>
+{{template "foot" .}}

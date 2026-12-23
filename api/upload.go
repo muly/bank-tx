@@ -1,4 +1,4 @@
-package web
+package api
 
 import (
 	"bytes"
@@ -21,7 +21,8 @@ type SourceInfo struct {
 	Description string        `json:"description"`
 }
 
-func sourceInfos() []SourceInfo {
+// Sources returns the supported upload sources with descriptions.
+func Sources() []SourceInfo {
 	desc := map[banktx.Source]string{
 		banktx.SourceBofACCText: "Bank of America credit card statement (plain text)",
 		banktx.SourceTDText:     "TD Bank checking statement (plain text)",
@@ -56,15 +57,28 @@ type UploadResult struct {
 	Transactions []TxRecord       `json:"transactions"`
 }
 
-type uploadError struct {
-	status int
-	msg    string
+// UploadError is an error from Import that carries the HTTP status a client
+// should receive (400 for a missing/unknown source, 422 for a statement that
+// cannot be parsed). Other errors from Import are storage failures (500).
+type UploadError struct {
+	Status  int
+	Message string
 }
 
-func (e *uploadError) Error() string { return e.msg }
+func (e *UploadError) Error() string { return e.Message }
+
+// StatusCode returns the HTTP status for err: the UploadError status, or
+// 500 for any other error.
+func StatusCode(err error) int {
+	var ue *UploadError
+	if errors.As(err, &ue) {
+		return ue.Status
+	}
+	return http.StatusInternalServerError
+}
 
 func uploadErr(status int, format string, a ...any) error {
-	return &uploadError{status: status, msg: fmt.Sprintf(format, a...)}
+	return &UploadError{Status: status, Message: fmt.Sprintf(format, a...)}
 }
 
 // handleUpload handles POST /api/tx/upload.
@@ -136,9 +150,9 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 
 	res, err := s.Import(r.Context(), banktx.Source(source), bytes.NewReader(data), dryRun)
 	if err != nil {
-		var ue *uploadError
+		var ue *UploadError
 		if errors.As(err, &ue) {
-			writeJSONError(w, ue.status, http.StatusText(ue.status), ue.msg)
+			writeJSONError(w, ue.Status, http.StatusText(ue.Status), ue.Message)
 			return
 		}
 		writeJSONError(w, http.StatusInternalServerError, "internal error", "could not store transactions")

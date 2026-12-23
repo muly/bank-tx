@@ -9,6 +9,9 @@
 //	                       GOOGLE_CLOUD_PROJECT, then GCP_PROJECT, then the
 //	                       project detected from application default credentials)
 //	FIRESTORE_DATABASE_ID  optional named Firestore database (default "(default)")
+//	API_ONLY               set to true to serve only the JSON API (api package)
+//	                       without the HTML UI (ui package); "/" then redirects
+//	                       to /api/tx instead of /tx
 //
 // The memory store needs no GCP credentials, so the server runs locally and
 // in dev right away; its data is lost when the process restarts.
@@ -22,13 +25,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"cloud.google.com/go/firestore"
 	"github.com/muly/api/db"
-	"github.com/muly/bank-tx/web"
+	banktxapi "github.com/muly/bank-tx/api"
+	banktxui "github.com/muly/bank-tx/ui"
 )
 
 func main() {
@@ -55,7 +60,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           standaloneHandler(store),
+		Handler:           standaloneHandler(store, apiOnly()),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -77,17 +82,32 @@ func run() error {
 	return srv.Shutdown(shutdownCtx)
 }
 
-// standaloneHandler serves the bank-tx routes plus the standalone-only
-// routes "/" (redirect to /tx) and "/health". web.AddHandlers deliberately
-// leaves those two paths free for host applications such as exp-api.
-func standaloneHandler(store db.Store) http.Handler {
+// standaloneHandler mounts the JSON API (github.com/muly/bank-tx/api) and,
+// unless apiOnly is set, the HTML UI (github.com/muly/bank-tx/ui) on one
+// mux, plus the standalone-only routes "/" and "/health". Neither package's
+// AddHandlers registers "/" or "/health", so host applications such as
+// exp-api can own those paths.
+//
+// API-only mode: set API_ONLY=true to skip the UI entirely.
+func standaloneHandler(store db.Store, apiOnly bool) http.Handler {
 	mux := http.NewServeMux()
-	web.NewServer(store).AddHandlers(mux)
-	mux.Handle("GET /health", web.HealthHandler())
+	banktxapi.NewServer(store).AddHandlers(mux)
+	home := "/api/tx"
+	if !apiOnly {
+		banktxui.NewServer(store).AddHandlers(mux)
+		home = "/tx"
+	}
+	mux.Handle("GET /health", banktxapi.HealthHandler())
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/tx", http.StatusFound)
+		http.Redirect(w, r, home, http.StatusFound)
 	})
 	return mux
+}
+
+// apiOnly reports whether API_ONLY is set to a true value.
+func apiOnly() bool {
+	v, err := strconv.ParseBool(strings.TrimSpace(os.Getenv("API_ONLY")))
+	return err == nil && v
 }
 
 // openStore picks the store from STORE. It returns the store, a name for

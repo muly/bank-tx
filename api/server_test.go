@@ -1,4 +1,4 @@
-package web
+package api
 
 import (
 	"bytes"
@@ -392,45 +392,35 @@ func TestCRUD(t *testing.T) {
 	}
 }
 
-func TestUIRoutes(t *testing.T) {
+// TestNoUIRoutes verifies that the JSON API package registers no UI routes,
+// and no "/" or "/health".
+func TestNoUIRoutes(t *testing.T) {
+	ts, _ := newTestServer(t)
+	for _, p := range []string{"/tx", "/tx/", "/tx/upload", "/tx/some-id", "/", "/health", "/api/health"} {
+		resp, b := do(t, ts, "GET", p, nil, "")
+		if resp.StatusCode != 404 {
+			t.Errorf("GET %s = %d, want 404 (not registered by api.AddHandlers): %s", p, resp.StatusCode, b)
+		}
+	}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Get(ts.URL + "/api/tx/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 301 || resp.Header.Get("Location") != "/api/tx" {
+		t.Errorf("GET /api/tx/ = %d -> %q, want 301 -> /api/tx", resp.StatusCode, resp.Header.Get("Location"))
+	}
+}
+
+// TestResponsesAreJSON verifies that API responses are JSON, never HTML.
+func TestResponsesAreJSON(t *testing.T) {
 	ts, _ := newTestServer(t)
 	recs := uploadTD(t, ts)
-
-	for _, p := range []string{"/tx", "/tx/upload", "/tx/" + recs[0].ID} {
-		resp, b := do(t, ts, "GET", p, nil, "")
-		if resp.StatusCode != 200 {
-			t.Errorf("GET %s = %d: %s", p, resp.StatusCode, b)
-		}
-		if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
-			t.Errorf("GET %s content-type %q", p, ct)
-		}
-	}
-	_, b := do(t, ts, "GET", "/tx", nil, "")
-	if !strings.Contains(string(b), recs[0].Description) || !strings.Contains(string(b), "/tx/"+recs[0].ID) {
-		t.Errorf("list page missing transaction: %s", b)
-	}
-	_, b = do(t, ts, "GET", "/tx/"+recs[0].ID, nil, "")
-	if !strings.Contains(string(b), recs[0].ID) || !strings.Contains(string(b), recs[0].PostingDate) {
-		t.Errorf("detail page missing data: %s", b)
-	}
-	_, b = do(t, ts, "GET", "/tx/upload", nil, "")
-	if !strings.Contains(string(b), `id="uploadForm"`) || !strings.Contains(string(b), "bofa_chk_csv") {
-		t.Errorf("upload page missing form")
-	}
-	resp, _ := do(t, ts, "GET", "/tx/does-not-exist", nil, "")
-	if resp.StatusCode != 404 {
-		t.Errorf("missing detail = %d, want 404", resp.StatusCode)
-	}
-
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	for p, want := range map[string]string{"/tx/": "/tx", "/api/tx/": "/api/tx"} {
-		resp, err := client.Get(ts.URL + p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp.Body.Close()
-		if resp.StatusCode != 301 || resp.Header.Get("Location") != want {
-			t.Errorf("GET %s = %d -> %q, want 301 -> %q", p, resp.StatusCode, resp.Header.Get("Location"), want)
+	for _, p := range []string{"/api/tx", "/api/tx/" + recs[0].ID, "/api/sources"} {
+		resp, _ := do(t, ts, "GET", p, nil, "")
+		if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+			t.Errorf("GET %s content-type %q, want application/json", p, ct)
 		}
 	}
 }
@@ -452,9 +442,13 @@ func TestMountable(t *testing.T) {
 			t.Errorf("GET %s = %d %q, want %q", p, resp.StatusCode, b, want)
 		}
 	}
-	resp, _ := do(t, ts, "GET", "/tx", nil, "")
+	resp, _ := do(t, ts, "GET", "/api/tx", nil, "")
 	if resp.StatusCode != 200 {
-		t.Errorf("GET /tx = %d", resp.StatusCode)
+		t.Errorf("GET /api/tx = %d", resp.StatusCode)
+	}
+	resp, _ = do(t, ts, "GET", "/tx", nil, "")
+	if resp.StatusCode != 404 {
+		t.Errorf("GET /tx = %d, want 404", resp.StatusCode)
 	}
 	resp, b := do(t, ts, "GET", "/api/health", nil, "")
 	if resp.StatusCode != 404 {

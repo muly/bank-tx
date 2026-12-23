@@ -1,0 +1,23 @@
+{{template "head" .}}
+<h1>Transactions</h1>
+<p><a href="/tx/upload">Upload a statement</a> &middot; <a href="/api/tx">JSON</a></p>
+<form class="card filters" method="get" action="/tx"
+      hx-get="/tx" hx-target="#tx-table" hx-swap="outerHTML" hx-push-url="true"
+      hx-trigger="change, keyup changed delay:300ms from:find input[name=q], submit">
+  <div>
+    <label for="source">Source</label>
+    <select id="source" name="source">
+      <option value="">All sources</option>
+      {{$sel := .Table.Source}}
+      {{range .Sources}}<option value="{{.Source}}"{{if eq (printf "%s" .Source) $sel}} selected{{end}}>{{.Source}}</option>{{end}}
+    </select>
+  </div>
+  <div>
+    <label for="q">Search</label>
+    <input type="search" id="q" name="q" value="{{.Table.Query}}" placeholder="description, reference, account...">
+  </div>
+  <button type="submit">Filter</button>
+  {{if .Table.Filtered}}<a href="/tx">Clear</a>{{end}}
+</form>
+{{template "table.html" .Table}}
+{{template "foot" .}}
