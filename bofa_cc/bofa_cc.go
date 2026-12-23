@@ -4,7 +4,6 @@ package bofa_cc
 import (
 	"encoding/csv"
 	"fmt"
-	"log"
 	"os"
 	"regexp"
 	"strings"
@@ -59,7 +58,7 @@ func ParseStatement(data string) (*Statement, error) {
 		}
 
 		// Parse Statement Period
-		if strings.Contains(line, "-") && strings.HasSuffix(line, "2023") { // TODO: need to replace this with a regex
+		if periodStartDate.IsZero() && reStatementPeriod.MatchString(line) {
 			periodStartDate, periodEndDate, err = parseStatementPeriod(line)
 			if err != nil {
 				return nil, err
@@ -72,43 +71,43 @@ func ParseStatement(data string) (*Statement, error) {
 		if strings.HasPrefix(line, "Previous Balance") {
 			beginBalance, err = util.ParseFloat(strings.TrimPrefix(line, "Previous Balance "))
 			if err != nil {
-				fmt.Println("beginBalance parse error:", err)
+				return nil, fmt.Errorf("failed to parse beginBalance from %q: %w", line, err)
 			}
 			continue
 		}
 
 		if strings.HasPrefix(line, "New Balance Total") {
-			endBalance, _ = util.ParseFloat(strings.TrimPrefix(line, "New Balance Total "))
+			endBalance, err = util.ParseFloat(strings.TrimPrefix(line, "New Balance Total "))
 			if err != nil {
-				fmt.Println("endBalance parse error:", err)
+				return nil, fmt.Errorf("failed to parse endBalance from %q: %w", line, err)
 			}
 			continue
 		}
 		if strings.HasPrefix(line, "Payments and Other Credits") && strings.Contains(line, "-") {
-			totalPayments, _ = util.ParseFloat(strings.TrimPrefix(line, "Payments and Other Credits "))
+			totalPayments, err = util.ParseFloat(strings.TrimPrefix(line, "Payments and Other Credits "))
 			if err != nil {
-				fmt.Println("totalPayments parse error:", err)
+				return nil, fmt.Errorf("failed to parse totalPayments from %q: %w", line, err)
 			}
 			continue
 		}
 		if strings.HasPrefix(line, "Purchases and Adjustments") && strings.Contains(line, "$") {
-			totalPurchases, _ = util.ParseFloat(strings.TrimPrefix(line, "Purchases and Adjustments "))
+			totalPurchases, err = util.ParseFloat(strings.TrimPrefix(line, "Purchases and Adjustments "))
 			if err != nil {
-				fmt.Println("totalPurchases parse error:", err)
+				return nil, fmt.Errorf("failed to parse totalPurchases from %q: %w", line, err)
 			}
 			continue
 		}
 		if strings.HasPrefix(line, "Fees Charged") && strings.Contains(line, "$") {
-			totalFees, _ = util.ParseFloat(strings.TrimPrefix(line, "Fees Charged "))
+			totalFees, err = util.ParseFloat(strings.TrimPrefix(line, "Fees Charged "))
 			if err != nil {
-				fmt.Println("totalFees parse error:", err)
+				return nil, fmt.Errorf("failed to parse totalFees from %q: %w", line, err)
 			}
 			continue
 		}
 		if strings.HasPrefix(line, "Interest Charged") && strings.Contains(line, "$") {
-			totalInterest, _ = util.ParseFloat(strings.TrimPrefix(line, "Interest Charged "))
+			totalInterest, err = util.ParseFloat(strings.TrimPrefix(line, "Interest Charged "))
 			if err != nil {
-				fmt.Println("totalInterest parse error:", err)
+				return nil, fmt.Errorf("failed to parse totalInterest from %q: %w", line, err)
 			}
 			continue
 		}
@@ -139,7 +138,6 @@ func ParseStatement(data string) (*Statement, error) {
 			return nil, err
 		}
 		if transaction == nil {
-			log.Printf("unprocessed line: %v", line)
 			continue // unwanted line
 		}
 
@@ -158,6 +156,10 @@ func ParseStatement(data string) (*Statement, error) {
 	total := calculateTotal(transactions)
 	if !validateTxBalance(beginBalance, endBalance, total) {
 		return nil, fmt.Errorf("tx balance validation failed. calculated end balance %v, expected end balance %v", util.RoundToTwoDecimal(beginBalance+total), endBalance)
+	}
+
+	if periodStartDate.IsZero() {
+		return nil, fmt.Errorf("statement period not found")
 	}
 
 	statement := Statement{
@@ -318,6 +320,11 @@ func SaveStatementsToCSV(statements []Statement, filename string) error {
 }
 
 // Helper functions
+
+// reStatementPeriod matches a statement period line such as
+// "September 12 - October 11, 2024" or "December 12 - January 11, 2025",
+// for any year.
+var reStatementPeriod = regexp.MustCompile(`(?i)^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}\s+-\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}$`)
 
 func parseStatementPeriod(periodStr string) (time.Time, time.Time, error) {
 	// Split the period string to get start and end dates
