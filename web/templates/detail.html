@@ -1,0 +1,24 @@
+{{template "head" .}}
+<p><a href="/tx">&larr; All transactions</a></p>
+<h1>Transaction</h1>
+{{with .Data}}
+<div class="card">
+<table>
+<tr><th>ID</th><td><code>{{.ID}}</code></td></tr>
+<tr><th>Source</th><td>{{.Source}}</td></tr>
+<tr><th>Account</th><td>{{.Account}}</td></tr>
+<tr><th>Transaction date</th><td>{{.TransactionDate}}</td></tr>
+<tr><th>Posting date</th><td>{{.PostingDate}}</td></tr>
+<tr><th>Description</th><td>{{.Description}}</td></tr>
+<tr><th>Reference number</th><td>{{.ReferenceNumber}}</td></tr>
+<tr><th>Address</th><td>{{.Address}}</td></tr>
+<tr><th>Amount</th><td class="{{if lt .Amount 0.0}}neg{{else}}pos{{end}}">{{printf "%.2f" .Amount}}</td></tr>
+<tr><th>Running balance</th><td>{{.RunningBalanceText}}</td></tr>
+<tr><th>Section</th><td>{{.Section}}</td></tr>
+<tr><th>Statement period</th><td>{{.StatementPeriod}}</td></tr>
+<tr><th>Occurrence</th><td>{{.Occurrence}}</td></tr>
+</table>
+</div>
+<p><a href="/api/tx/{{.ID}}">JSON</a></p>
+{{end}}
+{{template "foot" .}}

@@ -138,3 +138,83 @@ Errors go to stderr and the exit status is non-zero.
 go vet ./...
 go test ./... -v
 ```
+
+
+## Standalone API server and web UI
+
+`cmd/bank-tx-api` runs bank-tx as its own HTTP API and web UI, built on
+[`github.com/muly/api` v0.2.4](https://github.com/muly/api). The HTTP layer lives in the
+`web` package. The root `banktx` package, the format packages and `cmd/bank-tx` do not
+import `web` or `github.com/muly/api`, so importing the library stays dependency-free.
+
+### Run locally
+
+```
+go run ./cmd/bank-tx-api          # http://localhost:8080
+PORT=9090 go run ./cmd/bank-tx-api
+```
+
+Open <http://localhost:8080/tx/upload> to upload a statement in the browser,
+then <http://localhost:8080/tx> to see the stored transactions.
+
+### Docker / Cloud Run
+
+```
+docker build -t bank-tx-api .
+docker run --rm -p 8080:8080 bank-tx-api
+
+gcloud run deploy bank-tx-api --source . --region <region>
+```
+
+### Environment variables
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `8080` | listen port |
+| `STORE` | `memory` | `memory` (no credentials needed; data is lost on restart) or `firestore` (muly/api's Firestore store) |
+| `FIRESTORE_PROJECT_ID` | | GCP project for `STORE=firestore`; falls back to `GOOGLE_CLOUD_PROJECT`, then `GCP_PROJECT`, then application default credentials |
+| `FIRESTORE_DATABASE_ID` | `(default)` | optional named Firestore database |
+
+### Endpoints
+
+| Method & path | Description |
+| --- | --- |
+| `GET /` | redirect to `/tx` (standalone only) |
+| `GET /health` | `{"status":"ok"}` for Cloud Run / readiness checks (standalone only) |
+| `GET /api/sources` | supported upload sources |
+| `POST /api/tx/upload?source=<source>[&dry_run=true]` | parse a statement and store its transactions. Body is `multipart/form-data` with a `file` field (optional `source` and `dry_run` fields) or the raw file. `source` is one of `bofa_cc`, `td`, `bofa_chk_csv`, `bofa_cc_csv`. `dry_run=true` parses without saving. Re-uploading the same statement reports the transactions as duplicates and does not store them twice. |
+| `GET /api/tx` | list stored transactions (muly/api generic list; `?<field>=<value>` equality filters such as `?source=td`, optional `?page_size=` pagination). Returns `[{"metadata":{"id":...},"data":{...}}]`. |
+| `POST /api/tx` | create one transaction (muly/api generic create) |
+| `GET /api/tx/{id}` | get one transaction |
+| `PATCH /api/tx/{id}` | partial update |
+| `DELETE /api/tx/{id}` | delete |
+| `GET /tx` | transactions list page (muly/api generic UI) |
+| `GET /tx/upload` | upload form |
+| `GET /tx/{id}` | transaction detail page (muly/api generic UI) |
+
+```
+curl -F file=`stmt.csv "http://localhost:8080/api/tx/upload?source=bofa_chk_csv"
+curl --data-binary `statement.txt "http://localhost:8080/api/tx/upload?source=td&dry_run=true"
+curl "http://localhost:8080/api/tx?source=td"
+```
+
+Each stored transaction gets a deterministic ID (`tx_` + hash of source, account,
+dates, description, reference number, amount and an occurrence index for
+identical repeats), which is what makes re-uploads idempotent. Dates are stored
+as `YYYY-MM-DD` strings.
+
+### Mounting in another application
+
+```go
+store := ... // any github.com/muly/api/db.Store (memory, Firestore, or your own, e.g. SQLite)
+srv := web.NewServer(store) // nil store -> db.NewMemoryStore()
+
+mux := http.NewServeMux()
+srv.AddHandlers(mux) // registers only /api/tx..., /api/sources and /tx...
+mux.HandleFunc("GET /{$}", ...)             // the host owns "/"
+mux.Handle("GET /health", web.HealthHandler()) // and "/health"
+```
+
+`AddHandlers` never registers `/` or `/health`, so a host such as `exp-api` can own
+them. Stored transactions live in the muly/api table (Firestore collection)
+`tx`.
