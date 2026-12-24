@@ -1,0 +1,9 @@
+# App Engine Standard deployment for the standalone bank-tx API + web UI.
+# Deploy: gcloud app deploy app.yaml
+runtime: go125
+service: bank-tx
+main: ./cmd/bank-tx-api
+env_variables:
+  STORE: firestore
+  # FIRESTORE_PROJECT_ID is not set here: on App Engine the project is
+  # auto-detected from GOOGLE_CLOUD_PROJECT, which the runtime sets.
