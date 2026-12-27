@@ -137,3 +137,32 @@ func TestParseBofASavText(t *testing.T) {
 		t.Errorf("unexpected tx[3]: %+v", s.Transactions[3])
 	}
 }
+
+func TestParseSynchronyCCText(t *testing.T) {
+	s, err := Parse(SourceSynchronyCCText, open(t, "testdata/synchrony-cc-sample.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Source != SourceSynchronyCCText {
+		t.Errorf("Source = %q, want %q", s.Source, SourceSynchronyCCText)
+	}
+	if len(s.Transactions) != 9 || s.Account != "XXXX-1234" {
+		t.Fatalf("got %d transactions, account %q", len(s.Transactions), s.Account)
+	}
+	if !s.HasBeginningBalance || s.BeginningBalance != 10.00 || !s.HasEndingBalance || s.EndingBalance != -7.50 {
+		t.Errorf("balances = %.2f / %.2f", s.BeginningBalance, s.EndingBalance)
+	}
+	// Normalized amounts are inverted from statement amounts: beginning - sum == ending.
+	if got := s.BeginningBalance - sum(s); got < s.EndingBalance-0.005 || got > s.EndingBalance+0.005 {
+		t.Errorf("beginning - normalized_sum = %.2f, ending %.2f", got, s.EndingBalance)
+	}
+	if s.Transactions[0].Amount != 50.00 || s.Transactions[0].Section != "Payments" || s.Transactions[0].StatementPeriod != "2026-11-14/2026-12-14" {
+		t.Errorf("unexpected tx[0]: %+v", s.Transactions[0])
+	}
+	if s.Transactions[3].Amount != -15.00 || s.Transactions[3].Section != "Purchases and Other Debits" {
+		t.Errorf("unexpected tx[3]: %+v", s.Transactions[3])
+	}
+	if s.Transactions[5].Amount != -6.00 || s.Transactions[5].Section != "Fees Charged" {
+		t.Errorf("unexpected tx[5]: %+v", s.Transactions[5])
+	}
+}

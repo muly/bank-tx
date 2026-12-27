@@ -18,6 +18,7 @@ go get github.com/muly/bank-tx
 | `github.com/muly/bank-tx/bofa_cc` | BofA credit card CSV export | `bofa_cc.ParseCSV(io.Reader)` |
 | `github.com/muly/bank-tx/bofa_chk` | BofA checking CSV export | `bofa_chk.Parse(io.Reader)` |
 | `github.com/muly/bank-tx/td` | TD Bank checking statement text | `td.ParseStatement(string)` |
+| `github.com/muly/bank-tx/synchrony_cc` | Synchrony credit card statement text | `synchrony_cc.ParseStatement(string)` |
 
 ## Supported sources
 
@@ -27,6 +28,7 @@ go get github.com/muly/bank-tx
 | `banktx.SourceTDText` | `td` | TD Bank checking statement, plain text |
 | `banktx.SourceBofAChkText` | `bofa_chk` | Bank of America checking statement (plain text / layout-extracted PDF) |
 | `banktx.SourceBofASavText` | `bofa_sav` | Bank of America savings statement (plain text / layout-extracted PDF) |
+| `banktx.SourceSynchronyCCText` | `synchrony_cc` | Synchrony credit card statement (plain text / layout-extracted PDF) |
 | `banktx.SourceBofAChkCSV` | `bofa_chk_csv` | Bank of America checking CSV download (`Date,Description,Amount,Running Bal.`) |
 | `banktx.SourceBofACCCSV` | `bofa_cc_csv` | Bank of America credit card CSV download (`Posted Date,Reference Number,Payee,Address,Amount`) |
 
