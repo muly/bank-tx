@@ -11,6 +11,7 @@
 //	SourceBofAChkText Bank of America checking statement (plain text)
 //	SourceBofASavText Bank of America savings statement (plain text)
 //	SourceTDText      TD Bank checking statement (plain text)
+//	SourceSynchronyCCText Synchrony credit card statement (plain text)
 //	SourceBofAChkCSV  Bank of America checking CSV export
 //	SourceBofACCCSV   Bank of America credit card CSV export
 //
@@ -29,6 +30,7 @@ import (
 
 	"github.com/muly/bank-tx/bofa_cc"
 	"github.com/muly/bank-tx/bofa_chk"
+	"github.com/muly/bank-tx/synchrony_cc"
 	"github.com/muly/bank-tx/td"
 )
 
@@ -40,7 +42,8 @@ const (
 	SourceBofACCText  Source = "bofa_cc"
 	SourceBofAChkText Source = "bofa_chk"
 	SourceBofASavText Source = "bofa_sav"
-	SourceTDText     Source = "td"
+	SourceTDText          Source = "td"
+	SourceSynchronyCCText Source = "synchrony_cc"
 	SourceBofAChkCSV Source = "bofa_chk_csv"
 	SourceBofACCCSV  Source = "bofa_cc_csv"
 )
@@ -50,7 +53,7 @@ var ErrUnknownSource = errors.New("banktx: unknown source")
 
 // Sources returns the list of supported sources.
 func Sources() []Source {
-	return []Source{SourceBofACCText, SourceBofAChkText, SourceBofASavText, SourceTDText, SourceBofAChkCSV, SourceBofACCCSV}
+	return []Source{SourceBofACCText, SourceBofAChkText, SourceBofASavText, SourceTDText, SourceSynchronyCCText, SourceBofAChkCSV, SourceBofACCCSV}
 }
 
 // Valid reports whether s is a supported source.
@@ -122,6 +125,8 @@ func Parse(source Source, r io.Reader) (*Statement, error) {
 		return ParseBofASavText(r)
 	case SourceTDText:
 		return ParseTDText(r)
+	case SourceSynchronyCCText:
+		return ParseSynchronyCCText(r)
 	case SourceBofAChkCSV:
 		return ParseBofAChkCSV(r)
 	case SourceBofACCCSV:
@@ -349,6 +354,47 @@ func ParseBofACCCSV(r io.Reader) (*Statement, error) {
 				out.PeriodEndDate = t.PostingDate
 			}
 		}
+	}
+	return out, nil
+}
+
+// ParseSynchronyCCText parses Synchrony Bank credit card statement text.
+func ParseSynchronyCCText(r io.Reader) (*Statement, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	s, err := synchrony_cc.ParseStatement(string(data))
+	if err != nil {
+		return nil, err
+	}
+	period := periodString(s.PeriodStartDate, s.PeriodEndDate)
+	out := &Statement{
+		Source:              SourceSynchronyCCText,
+		Account:             s.AccountNumber,
+		PeriodStartDate:     s.PeriodStartDate,
+		PeriodEndDate:       s.PeriodEndDate,
+		BeginningBalance:    s.BeginningBalance,
+		EndingBalance:       s.EndingBalance,
+		HasBeginningBalance: true,
+		HasEndingBalance:    true,
+	}
+	for _, t := range s.Transactions {
+		amt := -t.Amount
+		if amt == 0 {
+			amt = 0
+		}
+		out.Transactions = append(out.Transactions, Transaction{
+			Source:          SourceSynchronyCCText,
+			Account:         s.AccountNumber,
+			PostingDate:     t.Date,
+			Description:     t.Description,
+			ReferenceNumber: t.ReferenceNumber,
+			// Statement text: purchases/fees/interest positive, payments/credits negative.
+			Amount:          amt,
+			Section:         t.Category,
+			StatementPeriod: period,
+		})
 	}
 	return out, nil
 }
