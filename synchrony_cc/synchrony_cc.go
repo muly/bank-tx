@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/muly/bank-tx/util"
 )
 
 // Transaction is a single row parsed from the Transaction Detail section of a
@@ -123,9 +125,9 @@ func ParseStatement(text string) (*Statement, error) {
 	for _, line := range lines {
 		if stmt.AccountNumber == "" {
 			if m := reAccountEnding.FindStringSubmatch(line); m != nil {
-				stmt.AccountNumber = "XXXX-" + m[1]
+				stmt.AccountNumber = util.MaskAccount(m[1])
 			} else if m := reAccountMasked.FindStringSubmatch(line); m != nil {
-				stmt.AccountNumber = "XXXX-" + m[1]
+				stmt.AccountNumber = util.MaskAccount(m[1])
 			}
 		}
 

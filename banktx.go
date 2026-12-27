@@ -32,6 +32,7 @@ import (
 	"github.com/muly/bank-tx/bofa_chk"
 	"github.com/muly/bank-tx/synchrony_cc"
 	"github.com/muly/bank-tx/td"
+	"github.com/muly/bank-tx/util"
 )
 
 // Source identifies the statement or export format to parse.
@@ -70,8 +71,9 @@ func (s Source) Valid() bool {
 type Transaction struct {
 	// Source is the format the transaction was parsed from.
 	Source Source `json:"source"`
-	// Account is the statement account number when the source provides one
-	// (BofA credit card statements include it; CSV exports usually do not).
+	// Account is the statement account or card number when the source
+	// provides one (CSV exports usually do not), always masked to its last 4
+	// digits as "XXXX-1234". Full account or card numbers are never stored.
 	Account string `json:"account,omitempty"`
 	// TransactionDate is the date the transaction happened. Zero when the
 	// source only provides a posting date.
@@ -166,7 +168,7 @@ func ParseBofACCText(r io.Reader) (*Statement, error) {
 	period := periodString(s.PeriodStartDate, s.PeriodEndDate)
 	out := &Statement{
 		Source:              SourceBofACCText,
-		Account:             s.AccountNumber,
+		Account:             util.MaskAccount(s.AccountNumber),
 		PeriodStartDate:     s.PeriodStartDate,
 		PeriodEndDate:       s.PeriodEndDate,
 		BeginningBalance:    s.BeginningBalance,
@@ -177,7 +179,7 @@ func ParseBofACCText(r io.Reader) (*Statement, error) {
 	for _, t := range s.Transactions {
 		out.Transactions = append(out.Transactions, Transaction{
 			Source:          SourceBofACCText,
-			Account:         s.AccountNumber,
+			Account:         util.MaskAccount(s.AccountNumber),
 			TransactionDate: t.TransactionDate,
 			PostingDate:     t.PostingDate,
 			Description:     t.Description,
@@ -204,7 +206,7 @@ func ParseTDText(r io.Reader) (*Statement, error) {
 	period := periodString(s.PeriodStartDate, s.PeriodEndDate)
 	out := &Statement{
 		Source:              SourceTDText,
-		Account:             s.AccountNumber,
+		Account:             util.MaskAccount(s.AccountNumber),
 		PeriodStartDate:     s.PeriodStartDate,
 		PeriodEndDate:       s.PeriodEndDate,
 		BeginningBalance:    s.BeginningBalance,
@@ -219,7 +221,7 @@ func ParseTDText(r io.Reader) (*Statement, error) {
 		}
 		out.Transactions = append(out.Transactions, Transaction{
 			Source:          SourceTDText,
-			Account:         s.AccountNumber,
+			Account:         util.MaskAccount(s.AccountNumber),
 			PostingDate:     t.PostingDate,
 			Description:     t.Description,
 			Amount:          amount,
@@ -252,7 +254,7 @@ func parseBofADepositText(source Source, r io.Reader) (*Statement, error) {
 	period := periodString(s.PeriodStartDate, s.PeriodEndDate)
 	out := &Statement{
 		Source:              source,
-		Account:             s.AccountNumber,
+		Account:             util.MaskAccount(s.AccountNumber),
 		PeriodStartDate:     s.PeriodStartDate,
 		PeriodEndDate:       s.PeriodEndDate,
 		BeginningBalance:    s.BeginningBalance,
@@ -263,7 +265,7 @@ func parseBofADepositText(source Source, r io.Reader) (*Statement, error) {
 	for _, t := range s.Transactions {
 		out.Transactions = append(out.Transactions, Transaction{
 			Source:          source,
-			Account:         s.AccountNumber,
+			Account:         util.MaskAccount(s.AccountNumber),
 			PostingDate:     t.PostingDate,
 			Description:     t.Description,
 			Amount:          t.Amount,
@@ -371,7 +373,7 @@ func ParseSynchronyCCText(r io.Reader) (*Statement, error) {
 	period := periodString(s.PeriodStartDate, s.PeriodEndDate)
 	out := &Statement{
 		Source:              SourceSynchronyCCText,
-		Account:             s.AccountNumber,
+		Account:             util.MaskAccount(s.AccountNumber),
 		PeriodStartDate:     s.PeriodStartDate,
 		PeriodEndDate:       s.PeriodEndDate,
 		BeginningBalance:    s.BeginningBalance,
@@ -386,7 +388,7 @@ func ParseSynchronyCCText(r io.Reader) (*Statement, error) {
 		}
 		out.Transactions = append(out.Transactions, Transaction{
 			Source:          SourceSynchronyCCText,
-			Account:         s.AccountNumber,
+			Account:         util.MaskAccount(s.AccountNumber),
 			PostingDate:     t.Date,
 			Description:     t.Description,
 			ReferenceNumber: t.ReferenceNumber,

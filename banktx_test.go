@@ -61,7 +61,7 @@ func TestParseTDTextSignedAmounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Transactions) != 11 || s.Account != "123-4567890" {
+	if len(s.Transactions) != 11 || s.Account != "XXXX-7890" {
 		t.Fatalf("got %d transactions, account %q", len(s.Transactions), s.Account)
 	}
 	if s.Transactions[0].Amount != 418 || s.Transactions[4].Amount != -1000 {
@@ -90,7 +90,7 @@ func TestParseBofAChkText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Transactions) != 8 || s.Account != "4810 0000 1234" {
+	if len(s.Transactions) != 8 || s.Account != "XXXX-1234" {
 		t.Fatalf("got %d transactions, account %q", len(s.Transactions), s.Account)
 	}
 	if !s.HasBeginningBalance || s.BeginningBalance != 1250.00 || !s.HasEndingBalance || s.EndingBalance != 2116.75 {
@@ -115,7 +115,7 @@ func TestParseBofASavText(t *testing.T) {
 	if s.Source != SourceBofASavText {
 		t.Errorf("Source = %q, want %q", s.Source, SourceBofASavText)
 	}
-	if len(s.Transactions) != 4 || s.Account != "3250 0000 5678" {
+	if len(s.Transactions) != 4 || s.Account != "XXXX-5678" {
 		t.Fatalf("got %d transactions, account %q", len(s.Transactions), s.Account)
 	}
 	if !s.HasBeginningBalance || s.BeginningBalance != 1000.00 || !s.HasEndingBalance || s.EndingBalance != 1392.05 {

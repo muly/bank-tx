@@ -16,8 +16,8 @@ func TestParseStatementSample(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseStatement: %v", err)
 	}
-	if s.AccountNumber != "4810 0000 1234" {
-		t.Errorf("AccountNumber = %q, want %q", s.AccountNumber, "4810 0000 1234")
+	if s.AccountNumber != "XXXX-1234" {
+		t.Errorf("AccountNumber = %q, want %q", s.AccountNumber, "XXXX-1234")
 	}
 	wantStart := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
 	wantEnd := time.Date(2026, 2, 14, 0, 0, 0, 0, time.UTC)
@@ -156,8 +156,8 @@ func TestParseDepositStatementSavingsSample(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseDepositStatement: %v", err)
 	}
-	if s.AccountNumber != "3250 0000 5678" {
-		t.Errorf("AccountNumber = %q, want %q", s.AccountNumber, "3250 0000 5678")
+	if s.AccountNumber != "XXXX-5678" {
+		t.Errorf("AccountNumber = %q, want %q", s.AccountNumber, "XXXX-5678")
 	}
 	if len(s.Transactions) != 4 {
 		t.Fatalf("got %d transactions, want 4", len(s.Transactions))
