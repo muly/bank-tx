@@ -25,6 +25,7 @@ go get github.com/muly/bank-tx
 | --- | --- | --- |
 | `banktx.SourceBofACCText` | `bofa_cc` | Bank of America credit card statement, plain text (copied/extracted from the PDF) |
 | `banktx.SourceTDText` | `td` | TD Bank checking statement, plain text |
+| `banktx.SourceBofAChkText` | `bofa_chk` | Bank of America checking statement (plain text / layout-extracted PDF) |
 | `banktx.SourceBofAChkCSV` | `bofa_chk_csv` | Bank of America checking CSV download (`Date,Description,Amount,Running Bal.`) |
 | `banktx.SourceBofACCCSV` | `bofa_cc_csv` | Bank of America credit card CSV download (`Posted Date,Reference Number,Payee,Address,Amount`) |
 

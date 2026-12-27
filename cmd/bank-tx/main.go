@@ -26,7 +26,7 @@ func main() {
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("bank-tx", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	source := fs.String("source", "", "input format: bofa_cc, td, bofa_chk_csv, bofa_cc_csv")
+	source := fs.String("source", "", "input format: bofa_cc, bofa_chk, td, bofa_chk_csv, bofa_cc_csv")
 	format := fs.String("format", "csv", "output format: csv or json")
 	fs.Usage = func() {
 		fmt.Fprintf(stderr, "usage: bank-tx -source <source> [-format csv|json] [file ...]\n\n")
