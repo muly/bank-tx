@@ -26,6 +26,7 @@ go get github.com/muly/bank-tx
 | `banktx.SourceBofACCText` | `bofa_cc` | Bank of America credit card statement, plain text (copied/extracted from the PDF) |
 | `banktx.SourceTDText` | `td` | TD Bank checking statement, plain text |
 | `banktx.SourceBofAChkText` | `bofa_chk` | Bank of America checking statement (plain text / layout-extracted PDF) |
+| `banktx.SourceBofASavText` | `bofa_sav` | Bank of America savings statement (plain text / layout-extracted PDF) |
 | `banktx.SourceBofAChkCSV` | `bofa_chk_csv` | Bank of America checking CSV download (`Date,Description,Amount,Running Bal.`) |
 | `banktx.SourceBofACCCSV` | `bofa_cc_csv` | Bank of America credit card CSV download (`Posted Date,Reference Number,Payee,Address,Amount`) |
 
@@ -216,7 +217,7 @@ On App Engine the Firestore project is auto-detected from
 | Method & path | Description |
 | --- | --- |
 | `GET /api/sources` | supported upload sources |
-| `POST /api/tx/upload?source=<source>[&dry_run=true]` | parse a statement and store its transactions. Body is `multipart/form-data` with a `file` field (optional `source` and `dry_run` fields) or the raw file. `source` is one of `bofa_cc`, `td`, `bofa_chk_csv`, `bofa_cc_csv`. `dry_run=true` parses without saving. Re-uploading the same statement reports the transactions as duplicates and does not store them twice. |
+| `POST /api/tx/upload?source=<source>[&dry_run=true]` | parse a statement and store its transactions. Body is `multipart/form-data` with a `file` field (optional `source` and `dry_run` fields) or the raw file. `source` is one of `bofa_cc`, `bofa_chk`, `bofa_sav`, `td`, `bofa_chk_csv`, `bofa_cc_csv`. `dry_run=true` parses without saving. Re-uploading the same statement reports the transactions as duplicates and does not store them twice. |
 | `GET /api/tx` | list stored transactions (muly/api generic list; `?<field>=<value>` equality filters such as `?source=td`, optional `?page_size=` pagination). Returns `[{"metadata":{"id":...},"data":{...}}]`. |
 | `POST /api/tx` | create one transaction (muly/api generic create) |
 | `GET /api/tx/{id}` | get one transaction |

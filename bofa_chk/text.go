@@ -105,6 +105,9 @@ func isPageNoise(line string) bool {
 	if strings.HasPrefix(line, "©") && strings.Contains(low, "bank of america") {
 		return true
 	}
+	if low == "this page intentionally left blank" {
+		return true
+	}
 	return false
 }
 
@@ -112,6 +115,14 @@ func isPageNoise(line string) bool {
 // America checking monthly statement and reconciles section totals and
 // beginning/ending balances.
 func ParseStatement(data string) (*TextStatement, error) {
+	return ParseDepositStatement("bofa_chk", data)
+}
+
+// ParseDepositStatement parses plain text (or layout-extracted PDF text) of a
+// Bank of America deposit account monthly statement (checking or savings) and
+// reconciles section totals and beginning/ending balances. label prefixes any
+// returned error (e.g. "bofa_chk" or "bofa_sav").
+func ParseDepositStatement(label, data string) (*TextStatement, error) {
 	var stmt TextStatement
 	var currentSection string
 	canContinue := false
@@ -150,7 +161,7 @@ func ParseStatement(data string) (*TextStatement, error) {
 		if m := reBegBalance.FindStringSubmatch(line); m != nil {
 			val, err := parseMoney(m[2])
 			if err != nil {
-				return nil, fmt.Errorf("bofa_chk: line %d: invalid beginning balance %q: %w", lineNo, m[2], err)
+				return nil, fmt.Errorf("%s: line %d: invalid beginning balance %q: %w", label, lineNo, m[2], err)
 			}
 			stmt.BeginningBalance = val
 			stmt.HasBeginningBalance = true
@@ -164,7 +175,7 @@ func ParseStatement(data string) (*TextStatement, error) {
 		if m := reEndBalance.FindStringSubmatch(line); m != nil {
 			val, err := parseMoney(m[2])
 			if err != nil {
-				return nil, fmt.Errorf("bofa_chk: line %d: invalid ending balance %q: %w", lineNo, m[2], err)
+				return nil, fmt.Errorf("%s: line %d: invalid ending balance %q: %w", label, lineNo, m[2], err)
 			}
 			stmt.EndingBalance = val
 			stmt.HasEndingBalance = true
@@ -181,7 +192,7 @@ func ParseStatement(data string) (*TextStatement, error) {
 			sec := textSections[strings.ToLower(m[1])]
 			val, err := parseMoney(m[2])
 			if err != nil {
-				return nil, fmt.Errorf("bofa_chk: line %d: invalid total for %s %q: %w", lineNo, sec.canonical, m[2], err)
+				return nil, fmt.Errorf("%s: line %d: invalid total for %s %q: %w", label, lineNo, sec.canonical, m[2], err)
 			}
 			sectionTotals[sec.canonical] = val
 			currentSection = ""
@@ -214,11 +225,11 @@ func ParseStatement(data string) (*TextStatement, error) {
 				for _, m := range matches {
 					dt, err := parseShortDate(m[1])
 					if err != nil {
-						return nil, fmt.Errorf("bofa_chk: line %d: invalid check date %q: %w", lineNo, m[1], err)
+						return nil, fmt.Errorf("%s: line %d: invalid check date %q: %w", label, lineNo, m[1], err)
 					}
 					amt, err := parseMoney(m[3])
 					if err != nil {
-						return nil, fmt.Errorf("bofa_chk: line %d: invalid check amount %q: %w", lineNo, m[3], err)
+						return nil, fmt.Errorf("%s: line %d: invalid check amount %q: %w", label, lineNo, m[3], err)
 					}
 					if amt > 0 {
 						amt = -amt
@@ -241,11 +252,11 @@ func ParseStatement(data string) (*TextStatement, error) {
 		if m := reTxLine.FindStringSubmatch(line); m != nil {
 			dt, err := parseShortDate(m[1])
 			if err != nil {
-				return nil, fmt.Errorf("bofa_chk: line %d: invalid transaction date %q: %w", lineNo, m[1], err)
+				return nil, fmt.Errorf("%s: line %d: invalid transaction date %q: %w", label, lineNo, m[1], err)
 			}
 			amt, err := parseMoney(m[3])
 			if err != nil {
-				return nil, fmt.Errorf("bofa_chk: line %d: invalid transaction amount %q: %w", lineNo, m[3], err)
+				return nil, fmt.Errorf("%s: line %d: invalid transaction amount %q: %w", label, lineNo, m[3], err)
 			}
 			stmt.Transactions = append(stmt.Transactions, TextTransaction{
 				PostingDate: dt,
@@ -265,7 +276,7 @@ func ParseStatement(data string) (*TextStatement, error) {
 	}
 
 	if !stmt.HasBeginningBalance && !stmt.HasEndingBalance && len(stmt.Transactions) == 0 {
-		return nil, fmt.Errorf("bofa_chk: no Bank of America checking statement data found")
+		return nil, fmt.Errorf("%s: no Bank of America deposit statement data found", label)
 	}
 
 	// Reconcile each section against its printed Total line.
@@ -273,7 +284,7 @@ func ParseStatement(data string) (*TextStatement, error) {
 		got := util.RoundToTwoDecimal(sectionSums[sec])
 		want := util.RoundToTwoDecimal(printed)
 		if math.Abs(got-want) > 0.005 {
-			return nil, fmt.Errorf("bofa_chk: %s total mismatch: parsed %.2f, statement total %.2f", sec, got, want)
+			return nil, fmt.Errorf("%s: %s total mismatch: parsed %.2f, statement total %.2f", label, sec, got, want)
 		}
 	}
 
@@ -286,8 +297,8 @@ func ParseStatement(data string) (*TextStatement, error) {
 		computed := util.RoundToTwoDecimal(stmt.BeginningBalance + totalTx)
 		ending := util.RoundToTwoDecimal(stmt.EndingBalance)
 		if math.Abs(computed-ending) > 0.005 {
-			return nil, fmt.Errorf("bofa_chk: balance reconciliation failed: beginning %.2f + transactions %.2f = %.2f, expected ending %.2f",
-				stmt.BeginningBalance, util.RoundToTwoDecimal(totalTx), computed, ending)
+			return nil, fmt.Errorf("%s: balance reconciliation failed: beginning %.2f + transactions %.2f = %.2f, expected ending %.2f",
+				label, stmt.BeginningBalance, util.RoundToTwoDecimal(totalTx), computed, ending)
 		}
 	}
 

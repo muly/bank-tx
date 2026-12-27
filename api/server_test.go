@@ -146,6 +146,7 @@ func TestUploadAllSources(t *testing.T) {
 	}{
 		{"bofa_cc", func(t *testing.T) []byte { return []byte(bofaCCText) }, 27},
 		{"bofa_chk", func(t *testing.T) []byte { return fixture(t, "bofa-chk-sample.txt") }, 8},
+		{"bofa_sav", func(t *testing.T) []byte { return fixture(t, "bofa-sav-sample.txt") }, 4},
 		{"td", func(t *testing.T) []byte { return fixture(t, "td-sample.txt") }, 11},
 		{"bofa_chk_csv", func(t *testing.T) []byte { return fixture(t, "bofa-chk.month2.csv") }, 1},
 		{"bofa_cc_csv", func(t *testing.T) []byte { return fixture(t, "bofa-cc.csv") }, 11},
