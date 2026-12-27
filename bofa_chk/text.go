@@ -153,7 +153,8 @@ func ParseDepositStatement(label, data string) (*TextStatement, error) {
 		// Extract account number (first match wins).
 		if stmt.AccountNumber == "" {
 			if m := reAccountNum.FindStringSubmatch(line); m != nil {
-				stmt.AccountNumber = strings.TrimSpace(m[1])
+				// Keep only the masked last 4 digits; never store the full number.
+				stmt.AccountNumber = util.MaskAccount(m[1])
 			}
 		}
 

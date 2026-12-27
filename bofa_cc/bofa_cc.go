@@ -53,7 +53,8 @@ func ParseStatement(data string) (*Statement, error) {
 
 		// Parse Account Number
 		if strings.HasPrefix(line, "Account#") {
-			accountNumber = strings.TrimSpace(strings.Split(line, "#")[1])
+			// Keep only the masked last 4 digits; never store the full number.
+			accountNumber = util.MaskAccount(strings.TrimSpace(strings.Split(line, "#")[1]))
 			continue
 		}
 
@@ -163,7 +164,7 @@ func ParseStatement(data string) (*Statement, error) {
 	}
 
 	statement := Statement{
-		AccountNumber:    accountNumber,
+		AccountNumber:    util.MaskAccount(accountNumber),
 		PeriodStartDate:  periodStartDate,
 		PeriodEndDate:    periodEndDate,
 		BeginningBalance: beginBalance,
@@ -189,7 +190,9 @@ func ParseTransaction(line string, startPeriod, endPeriod time.Time) (*Transacti
 		postingDate := matches[2]
 		description := matches[3]
 		referenceNumber := matches[4]
-		accountNumber := matches[5]
+		// The statement prints only the last 4 digits of the card here;
+		// store them masked for consistency with the statement account.
+		accountNumber := util.MaskAccount(matches[5])
 		amountStr := matches[6]
 
 		amountStr = strings.ReplaceAll(amountStr, "$", "")

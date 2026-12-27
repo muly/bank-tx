@@ -119,7 +119,8 @@ func ParseStatement(data string) (*Statement, error) {
 
 		// Parse account number
 		if match := reAccount.FindStringSubmatch(line); match != nil {
-			statement.AccountNumber = match[1]
+			// Keep only the masked last 4 digits; never store the full number.
+			statement.AccountNumber = util.MaskAccount(match[1])
 			continue
 		}
 
