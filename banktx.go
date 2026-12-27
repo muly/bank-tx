@@ -8,6 +8,7 @@
 // Supported sources:
 //
 //	SourceBofACCText  Bank of America credit card statement (plain text)
+//	SourceBofAChkText Bank of America checking statement (plain text)
 //	SourceTDText      TD Bank checking statement (plain text)
 //	SourceBofAChkCSV  Bank of America checking CSV export
 //	SourceBofACCCSV   Bank of America credit card CSV export
@@ -35,7 +36,8 @@ type Source string
 
 // Supported sources.
 const (
-	SourceBofACCText Source = "bofa_cc"
+	SourceBofACCText  Source = "bofa_cc"
+	SourceBofAChkText Source = "bofa_chk"
 	SourceTDText     Source = "td"
 	SourceBofAChkCSV Source = "bofa_chk_csv"
 	SourceBofACCCSV  Source = "bofa_cc_csv"
@@ -46,7 +48,7 @@ var ErrUnknownSource = errors.New("banktx: unknown source")
 
 // Sources returns the list of supported sources.
 func Sources() []Source {
-	return []Source{SourceBofACCText, SourceTDText, SourceBofAChkCSV, SourceBofACCCSV}
+	return []Source{SourceBofACCText, SourceBofAChkText, SourceTDText, SourceBofAChkCSV, SourceBofACCCSV}
 }
 
 // Valid reports whether s is a supported source.
@@ -112,6 +114,8 @@ func Parse(source Source, r io.Reader) (*Statement, error) {
 	switch source {
 	case SourceBofACCText:
 		return ParseBofACCText(r)
+	case SourceBofAChkText:
+		return ParseBofAChkText(r)
 	case SourceTDText:
 		return ParseTDText(r)
 	case SourceBofAChkCSV:
@@ -210,6 +214,41 @@ func ParseTDText(r io.Reader) (*Statement, error) {
 			PostingDate:     t.PostingDate,
 			Description:     t.Description,
 			Amount:          amount,
+			Section:         t.Category,
+			StatementPeriod: period,
+		})
+	}
+	return out, nil
+}
+
+// ParseBofAChkText parses Bank of America checking monthly statement text.
+func ParseBofAChkText(r io.Reader) (*Statement, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	s, err := bofa_chk.ParseStatement(string(data))
+	if err != nil {
+		return nil, err
+	}
+	period := periodString(s.PeriodStartDate, s.PeriodEndDate)
+	out := &Statement{
+		Source:              SourceBofAChkText,
+		Account:             s.AccountNumber,
+		PeriodStartDate:     s.PeriodStartDate,
+		PeriodEndDate:       s.PeriodEndDate,
+		BeginningBalance:    s.BeginningBalance,
+		EndingBalance:       s.EndingBalance,
+		HasBeginningBalance: s.HasBeginningBalance,
+		HasEndingBalance:    s.HasEndingBalance,
+	}
+	for _, t := range s.Transactions {
+		out.Transactions = append(out.Transactions, Transaction{
+			Source:          SourceBofAChkText,
+			Account:         s.AccountNumber,
+			PostingDate:     t.PostingDate,
+			Description:     t.Description,
+			Amount:          t.Amount,
 			Section:         t.Category,
 			StatementPeriod: period,
 		})

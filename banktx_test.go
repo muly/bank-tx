@@ -84,3 +84,25 @@ func TestUnknownSource(t *testing.T) {
 		t.Error("Valid() wrong")
 	}
 }
+
+func TestParseBofAChkText(t *testing.T) {
+	s, err := Parse(SourceBofAChkText, open(t, "testdata/bofa-chk-sample.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Transactions) != 8 || s.Account != "4810 0000 1234" {
+		t.Fatalf("got %d transactions, account %q", len(s.Transactions), s.Account)
+	}
+	if !s.HasBeginningBalance || s.BeginningBalance != 1250.00 || !s.HasEndingBalance || s.EndingBalance != 2116.75 {
+		t.Errorf("balances = %.2f / %.2f", s.BeginningBalance, s.EndingBalance)
+	}
+	if got := s.BeginningBalance + sum(s); got < s.EndingBalance-0.005 || got > s.EndingBalance+0.005 {
+		t.Errorf("beginning + transactions = %.2f, ending %.2f", got, s.EndingBalance)
+	}
+	if s.Transactions[0].Source != SourceBofAChkText || s.Transactions[0].Amount != 2500.00 || s.Transactions[0].StatementPeriod != "2026-01-15/2026-02-14" {
+		t.Errorf("unexpected tx[0]: %+v", s.Transactions[0])
+	}
+	if s.Transactions[7].Section != "Service fees" || s.Transactions[7].Amount != -2.50 {
+		t.Errorf("unexpected tx[7]: %+v", s.Transactions[7])
+	}
+}

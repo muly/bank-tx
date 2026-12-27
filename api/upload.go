@@ -24,7 +24,8 @@ type SourceInfo struct {
 // Sources returns the supported upload sources with descriptions.
 func Sources() []SourceInfo {
 	desc := map[banktx.Source]string{
-		banktx.SourceBofACCText: "Bank of America credit card statement (plain text)",
+		banktx.SourceBofACCText:  "Bank of America credit card statement (plain text)",
+		banktx.SourceBofAChkText: "Bank of America checking statement (plain text)",
 		banktx.SourceTDText:     "TD Bank checking statement (plain text)",
 		banktx.SourceBofAChkCSV: "Bank of America checking CSV export",
 		banktx.SourceBofACCCSV:  "Bank of America credit card CSV export",
@@ -85,7 +86,7 @@ func uploadErr(status int, format string, a ...any) error {
 //
 // The statement is sent either as multipart/form-data (field "file", optional
 // fields "source" and "dry_run") or as the raw request body. The source may
-// also be given as the ?source= query parameter (bofa_cc, td, bofa_chk_csv,
+// also be given as the ?source= query parameter (bofa_cc, bofa_chk, td, bofa_chk_csv,
 // bofa_cc_csv). ?dry_run=true (or form field dry_run) parses without saving.
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, s.maxUpload)
