@@ -38,8 +38,8 @@ type Statement struct {
 const centTolerance = 0.005
 
 var (
-	// Matches money amounts formatted as "$7.20", "- $8.43", "-$8.43",
-	// "- 44.08", "+ 39.32", "$1,234.56", "0.00", etc.
+	// Matches money amounts formatted as "$10.00", "- $7.50", "-$7.50",
+	// "- 50.00", "+ 45.00", "$1,234.56", "0.00", etc.
 	moneyPattern = `([+-])?\s*\$?\s*([+-])?\s*([\d,]+\.\d{2})`
 
 	reAccountEnding = regexp.MustCompile(`(?i)Account Number ending in\s+(\d{4})\b`)
