@@ -146,3 +146,26 @@ Total deposits and other additions $50.00
 		t.Errorf("expected balance reconciliation error, got %v", err)
 	}
 }
+
+func TestParseDepositStatementSavingsSample(t *testing.T) {
+	b, err := os.ReadFile("../testdata/bofa-sav-sample.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := ParseDepositStatement("bofa_sav", string(b))
+	if err != nil {
+		t.Fatalf("ParseDepositStatement: %v", err)
+	}
+	if s.AccountNumber != "3250 0000 5678" {
+		t.Errorf("AccountNumber = %q, want %q", s.AccountNumber, "3250 0000 5678")
+	}
+	if len(s.Transactions) != 4 {
+		t.Fatalf("got %d transactions, want 4", len(s.Transactions))
+	}
+	if !s.HasBeginningBalance || s.BeginningBalance != 1000.00 || !s.HasEndingBalance || s.EndingBalance != 1392.05 {
+		t.Errorf("balances = %.2f / %.2f", s.BeginningBalance, s.EndingBalance)
+	}
+	if _, err := ParseDepositStatement("bofa_sav", "not a statement"); err == nil || !strings.HasPrefix(err.Error(), "bofa_sav:") {
+		t.Errorf("expected bofa_sav error prefix, got %v", err)
+	}
+}

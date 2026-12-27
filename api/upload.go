@@ -86,7 +86,7 @@ func uploadErr(status int, format string, a ...any) error {
 //
 // The statement is sent either as multipart/form-data (field "file", optional
 // fields "source" and "dry_run") or as the raw request body. The source may
-// also be given as the ?source= query parameter (bofa_cc, bofa_chk, td, bofa_chk_csv,
+// also be given as the ?source= query parameter (bofa_cc, bofa_chk, bofa_sav, td, bofa_chk_csv,
 // bofa_cc_csv). ?dry_run=true (or form field dry_run) parses without saving.
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, s.maxUpload)

@@ -106,3 +106,34 @@ func TestParseBofAChkText(t *testing.T) {
 		t.Errorf("unexpected tx[7]: %+v", s.Transactions[7])
 	}
 }
+
+func TestParseBofASavText(t *testing.T) {
+	s, err := Parse(SourceBofASavText, open(t, "testdata/bofa-sav-sample.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Source != SourceBofASavText {
+		t.Errorf("Source = %q, want %q", s.Source, SourceBofASavText)
+	}
+	if len(s.Transactions) != 4 || s.Account != "3250 0000 5678" {
+		t.Fatalf("got %d transactions, account %q", len(s.Transactions), s.Account)
+	}
+	if !s.HasBeginningBalance || s.BeginningBalance != 1000.00 || !s.HasEndingBalance || s.EndingBalance != 1392.05 {
+		t.Errorf("balances = %.2f / %.2f", s.BeginningBalance, s.EndingBalance)
+	}
+	if got := s.BeginningBalance + sum(s); got < s.EndingBalance-0.005 || got > s.EndingBalance+0.005 {
+		t.Errorf("beginning + transactions = %.2f, ending %.2f", got, s.EndingBalance)
+	}
+	if s.Transactions[0].Source != SourceBofASavText || s.Transactions[0].Amount != 500.00 || s.Transactions[0].StatementPeriod != "2025-12-24/2026-01-21" {
+		t.Errorf("unexpected tx[0]: %+v", s.Transactions[0])
+	}
+	if s.Transactions[1].Description != "Interest Earned" || s.Transactions[1].Amount != 0.05 || s.Transactions[1].Section != "Deposits and other additions" {
+		t.Errorf("unexpected tx[1]: %+v", s.Transactions[1])
+	}
+	if s.Transactions[2].Section != "Other subtractions" || s.Transactions[2].Amount != -100.00 {
+		t.Errorf("unexpected tx[2]: %+v", s.Transactions[2])
+	}
+	if s.Transactions[3].Section != "Service fees" || s.Transactions[3].Amount != -8.00 {
+		t.Errorf("unexpected tx[3]: %+v", s.Transactions[3])
+	}
+}

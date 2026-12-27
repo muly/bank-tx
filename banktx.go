@@ -9,6 +9,7 @@
 //
 //	SourceBofACCText  Bank of America credit card statement (plain text)
 //	SourceBofAChkText Bank of America checking statement (plain text)
+//	SourceBofASavText Bank of America savings statement (plain text)
 //	SourceTDText      TD Bank checking statement (plain text)
 //	SourceBofAChkCSV  Bank of America checking CSV export
 //	SourceBofACCCSV   Bank of America credit card CSV export
@@ -38,6 +39,7 @@ type Source string
 const (
 	SourceBofACCText  Source = "bofa_cc"
 	SourceBofAChkText Source = "bofa_chk"
+	SourceBofASavText Source = "bofa_sav"
 	SourceTDText     Source = "td"
 	SourceBofAChkCSV Source = "bofa_chk_csv"
 	SourceBofACCCSV  Source = "bofa_cc_csv"
@@ -48,7 +50,7 @@ var ErrUnknownSource = errors.New("banktx: unknown source")
 
 // Sources returns the list of supported sources.
 func Sources() []Source {
-	return []Source{SourceBofACCText, SourceBofAChkText, SourceTDText, SourceBofAChkCSV, SourceBofACCCSV}
+	return []Source{SourceBofACCText, SourceBofAChkText, SourceBofASavText, SourceTDText, SourceBofAChkCSV, SourceBofACCCSV}
 }
 
 // Valid reports whether s is a supported source.
@@ -116,6 +118,8 @@ func Parse(source Source, r io.Reader) (*Statement, error) {
 		return ParseBofACCText(r)
 	case SourceBofAChkText:
 		return ParseBofAChkText(r)
+	case SourceBofASavText:
+		return ParseBofASavText(r)
 	case SourceTDText:
 		return ParseTDText(r)
 	case SourceBofAChkCSV:
@@ -223,17 +227,26 @@ func ParseTDText(r io.Reader) (*Statement, error) {
 
 // ParseBofAChkText parses Bank of America checking monthly statement text.
 func ParseBofAChkText(r io.Reader) (*Statement, error) {
+	return parseBofADepositText(SourceBofAChkText, r)
+}
+
+// ParseBofASavText parses Bank of America savings monthly statement text.
+func ParseBofASavText(r io.Reader) (*Statement, error) {
+	return parseBofADepositText(SourceBofASavText, r)
+}
+
+func parseBofADepositText(source Source, r io.Reader) (*Statement, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return nil, err
 	}
-	s, err := bofa_chk.ParseStatement(string(data))
+	s, err := bofa_chk.ParseDepositStatement(string(source), string(data))
 	if err != nil {
 		return nil, err
 	}
 	period := periodString(s.PeriodStartDate, s.PeriodEndDate)
 	out := &Statement{
-		Source:              SourceBofAChkText,
+		Source:              source,
 		Account:             s.AccountNumber,
 		PeriodStartDate:     s.PeriodStartDate,
 		PeriodEndDate:       s.PeriodEndDate,
@@ -244,7 +257,7 @@ func ParseBofAChkText(r io.Reader) (*Statement, error) {
 	}
 	for _, t := range s.Transactions {
 		out.Transactions = append(out.Transactions, Transaction{
-			Source:          SourceBofAChkText,
+			Source:          source,
 			Account:         s.AccountNumber,
 			PostingDate:     t.PostingDate,
 			Description:     t.Description,
